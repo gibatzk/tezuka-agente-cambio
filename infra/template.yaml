@@ -1,0 +1,66 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  tezuka-agente-cambio — Agente de Câmbio com RAG Normativo
+  F4: bucket S3 base (versionamento, criptografia, lifecycle)
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [x86_64]
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+
+Resources:
+
+  # -------------------------------------------------------------------------
+  # Bucket único — prefixos: normativos/ · index/ · sessions/
+  # -------------------------------------------------------------------------
+  NormativoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "tezuka-agente-cambio-${AWS::AccountId}"
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          # Sessões expiram em 1 dia
+          - Id: expire-sessions
+            Status: Enabled
+            Prefix: sessions/
+            ExpirationInDays: 1
+            NoncurrentVersionExpirationInDays: 1
+          # Versões antigas do índice expiram em 30 dias
+          - Id: expire-old-index-versions
+            Status: Enabled
+            Prefix: index/
+            NoncurrentVersionExpirationInDays: 30
+
+Outputs:
+  BucketName:
+    Description: Nome do bucket S3
+    Value: !Ref NormativoBucket
+    Export:
+      Name: !Sub "${AWS::StackName}-BucketName"
+
+  BucketArn:
+    Description: ARN do bucket S3
+    Value: !GetAtt NormativoBucket.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-BucketArn"

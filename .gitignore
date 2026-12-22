@@ -1,0 +1,42 @@
+# Segredos e credenciais — NUNCA versionar
+.env
+.env.*
+!.env.example
+web/config.js
+*accessKeys*.csv
+*credentials*
+*.pem
+*.key
+samconfig.toml
+
+# Dados gerados e documentos de terceiros
+data/index/
+data/*.pdf
+*.pdf
+.sessions/
+
+# Build e artefatos de deploy (reprodutíveis)
+build/
+dist/
+.aws-sam/
+*.zip
+*.egg-info/
+
+# Python / ferramentas
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Resultados de avaliação locais (o report versionado é tests/eval/report.md)
+tests/eval/historico/
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

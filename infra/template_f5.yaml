@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: tezuka-agente-cambio F5 - Lambda de ingestao + IAM role
+
+Parameters:
+  BucketName:
+    Type: String
+
+Resources:
+
+  # -------------------------------------------------------------------------
+  # IAM Role para a Lambda de ingestão
+  # -------------------------------------------------------------------------
+  IngestaoRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: tezuka-ingestao-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: tezuka-ingestao-policy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Logs
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/tezuka-ingestao-normativo:*"
+              # S3 — leitura de normativos
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource: !Sub "arn:aws:s3:::${BucketName}/normativos/*"
+              # S3 — leitura e escrita do índice
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource:
+                  - !Sub "arn:aws:s3:::${BucketName}/index/*"
+              # Bedrock — apenas Titan Embeddings (us-east-2 = Ohio onde a Lambda roda)
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource:
+                  - "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0"
+                  - "arn:aws:bedrock:us-east-2::foundation-model/amazon.titan-embed-text-v2:0"
+
+  # -------------------------------------------------------------------------
+  # Lambda de ingestão
+  # -------------------------------------------------------------------------
+  IngestaoLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: tezuka-ingestao-normativo
+      Runtime: python3.13
+      Handler: ingestao.lambda_handler.handler
+      Role: !GetAtt IngestaoRole.Arn
+      Code:
+        S3Bucket: !Ref BucketName
+        S3Key: lambda/ingestao_lambda.zip
+      MemorySize: 2048
+      Timeout: 300
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref BucketName
+          AWS_REGION_NAME: !Ref AWS::Region
+          BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
+          EMBED_WORKERS: "1"
+
+  # Log group com retenção de 7 dias
+  IngestaoLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${IngestaoLambda}"
+      RetentionInDays: 7
+
+  # Permissão para S3 invocar a Lambda
+  IngestaoS3Permission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt IngestaoLambda.Arn
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub "arn:aws:s3:::${BucketName}"
+
+Outputs:
+  LambdaArn:
+    Description: ARN da Lambda de ingestao
+    Value: !GetAtt IngestaoLambda.Arn
+
+  LambdaName:
+    Description: Nome da Lambda de ingestao
+    Value: !Ref IngestaoLambda

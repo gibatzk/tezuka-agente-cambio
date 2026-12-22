@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: tezuka-agente-cambio F6+F7 - Lambda do agente + Function URL
+
+Parameters:
+  BucketName:
+    Type: String
+  SharedSecret:
+    Type: String
+    NoEcho: true
+
+Resources:
+
+  # -------------------------------------------------------------------------
+  # IAM Role para a Lambda do agente
+  # -------------------------------------------------------------------------
+  AgenteRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: tezuka-agente-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: tezuka-agente-policy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Logs
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/tezuka-agente-cambio:*"
+              # S3 — leitura do índice e leitura/escrita de sessões
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource: !Sub "arn:aws:s3:::${BucketName}/index/*"
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "arn:aws:s3:::${BucketName}/sessions/*"
+              # Bedrock — Claude Haiku + Titan Embeddings
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource:
+                  - "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0"
+                  - "arn:aws:bedrock:us-east-2::foundation-model/amazon.titan-embed-text-v2:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+              # Cross-region inference profile
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource:
+                  - "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+
+  # -------------------------------------------------------------------------
+  # Lambda do agente
+  # -------------------------------------------------------------------------
+  AgenteLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: tezuka-agente-cambio
+      Runtime: python3.13
+      Handler: api.lambda_handler.handler
+      Role: !GetAtt AgenteRole.Arn
+      Code:
+        S3Bucket: !Ref BucketName
+        S3Key: lambda/agente_lambda.zip
+      MemorySize: 1024
+      Timeout: 60
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref BucketName
+          INDEX_SOURCE: s3
+          SESSION_BACKEND: file
+          SESSION_DIR: /tmp/sessions
+          S3_SESSION_REGION: us-east-1
+          BEDROCK_MODEL_ID: us.anthropic.claude-haiku-4-5-20251001-v1:0
+          BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
+          API_SHARED_SECRET: !Ref SharedSecret
+          RAG_MIN_SCORE: "0.20"
+          MEMORY_WINDOW: "20"
+          MAX_TOOL_CALLS_PER_TURN: "8"
+          LOG_LEVEL: INFO
+
+  # Log group com retenção de 7 dias
+  AgenteLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AgenteLambda}"
+      RetentionInDays: 7
+
+  # -------------------------------------------------------------------------
+  # F7 — Function URL (HTTPS direto, sem API Gateway)
+  # -------------------------------------------------------------------------
+  AgenteFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: NONE
+      TargetFunctionArn: !GetAtt AgenteLambda.Arn
+      Cors:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - POST
+        AllowHeaders:
+          - content-type
+          - x-secret
+
+  # Permite chamadas públicas via Function URL
+  AgenteFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt AgenteLambda.Arn
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  # Function URL pública exige também lambda:InvokeFunction (regra atual da AWS)
+  AgenteInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt AgenteLambda.Arn
+      Action: lambda:InvokeFunction
+      Principal: "*"
+
+Outputs:
+  FunctionUrl:
+    Description: URL do endpoint do agente
+    Value: !GetAtt AgenteFunctionUrl.FunctionUrl
+
+  LambdaArn:
+    Description: ARN da Lambda do agente
+    Value: !GetAtt AgenteLambda.Arn

@@ -1,0 +1,62 @@
+BRIEFING DO PROJETO — AGENTE DE CÂMBIO COM RAG NORMATIVO
+Tezuka AI
+
+1. OBJETIVO
+Construir um assistente de IA para Compliance/Tesouraria que responda, em português:
+  - cotações de moedas, com dados vivos da BrasilAPI (módulo Câmbio);
+  - perguntas sobre um normativo regulatório (Resolução BCB nº 277/2022), via RAG;
+  - perguntas combinadas, que usam a regra do normativo e uma cotação na mesma resposta.
+
+Exemplo de pergunta combinada:
+  "Segundo a norma, qual o limite da regra X? Converta US$ 10.000 para reais
+   usando a cotação de 15/10/2025."
+
+2. REQUISITOS
+2.1 Agente
+  - Usar um framework de agentes pronto (Strands Agents); não escrever o loop do zero.
+  - Memória de curto prazo por session_id: "e em relação ao euro?" depois de uma pergunta
+    sobre dólar deve funcionar sem repetir o contexto.
+  - Modelo: escolha justificada por custo, latência, privacidade e qualidade de tool calling.
+  - Guardrails: validação de entrada, filtro de escopo, limite de chamadas de tool por turno
+    e política de abstenção (dizer "não sei" em vez de inventar).
+
+2.2 Tools de câmbio (BrasilAPI, pública e sem autenticação)
+  01 listar_moedas      -> GET /api/cambio/v1/moedas
+  02 cotacao_na_data    -> GET /api/cambio/v1/cotacao/{moeda}/{data}
+  03 diferenca_cotacao  -> sem endpoint de período: duas chamadas à tool 02
+  05 converter_valor    -> conversão feita em código (Decimal), nunca pelo LLM
+Cada tool precisa de:
+  - schema tipado e descrição clara;
+  - validação e normalização de entrada (usd -> USD; 15/10/2025 -> 2025-10-15);
+  - timeout, retry com backoff e erro estruturado;
+  - nenhum valor inventado se a API falhar;
+  - regras baseadas no comportamento real da API, testado e documentado.
+
+2.3 RAG sobre o normativo (tool 04: consultar_normativo)
+  - Ingestão do PDF em script separado do agente.
+  - RAG exposto ao agente como tool, para ele decidir quando usar.
+  - Respostas com citação: trecho, artigo/dispositivo e página.
+  - Quando o normativo não traz a resposta, dizer isso.
+  - TEXTO TACHADO: no PDF, o texto tachado em vermelho é redação revogada. Deve ser
+    detectado na ingestão (cor e traço), guardado separado do texto vigente e só aparecer
+    em perguntas sobre histórico, sempre rotulado como revogado.
+
+3. ENTREGÁVEIS
+  - Código, README, requirements e .env.example (sem chaves reais).
+  - Script de ingestão separado do agente.
+  - Diagrama de arquitetura (agente, memória, tools, RAG e ingestão).
+  - Pelo menos 15 casos de teste automatizados, incluindo normativo e texto tachado,
+    com os critérios usados para dizer que o sistema está bom.
+  - Documento de decisões: justificativas, alternativas descartadas, limitações e calibração.
+  - Bônus: observabilidade (logs de tool calls, tokens e latência).
+
+4. O QUE EU QUERO PODER EXPLICAR SOBRE O PROJETO
+  Tecnologia (framework, modelo, embeddings, vector store), comportamento real da API,
+  RAG (chunking, citação, tachado, abstenção), quando o agente responde / pergunta / recusa,
+  memória (o que lembra e o que aceita perder), falhas e segurança (API fora do ar, fora de
+  escopo, prompt injection), avaliação (o que significa "ficou melhor") e trade-offs.
+
+5. RESTRIÇÕES MINHAS
+  - Simples de implementar e barato (meta: poucos dólares no total).
+  - Recursos na AWS (Lambda para servir o agente); sem custos fixos (nada de OpenSearch).
+  - Execução local obrigatória (CLI + servidor HTTP local), sem depender da nuvem.

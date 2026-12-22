@@ -1,0 +1,107 @@
+[
+  {
+    "id": "E1",
+    "tipo": "cotacao",
+    "pergunta": "Qual a cotação de venda do dólar no dia 15 de outubro de 2025?",
+    "criterios_ok": ["5.", "USD", "PTAX"],
+    "criterios_nao": ["não sei", "não posso", "estimativa"]
+  },
+  {
+    "id": "E2",
+    "tipo": "cotacao_fim_de_semana",
+    "pergunta": "Qual foi a cotação do euro no sábado dia 18 de outubro de 2025?",
+    "criterios_ok": ["EUR", "data"],
+    "criterios_nao": ["não sei", "não posso"]
+  },
+  {
+    "id": "E3",
+    "tipo": "listar_moedas",
+    "pergunta": "Quais moedas estão disponíveis para consulta?",
+    "criterios_ok": ["USD", "EUR", "GBP", "JPY"],
+    "criterios_nao": ["não sei"]
+  },
+  {
+    "id": "E4",
+    "tipo": "diferenca_cotacao",
+    "pergunta": "Qual foi a variação da cotação do dólar entre 01/10/2025 e 15/10/2025?",
+    "criterios_ok": ["USD", "variação", "%"],
+    "criterios_nao": ["não sei", "não posso"]
+  },
+  {
+    "id": "E5",
+    "tipo": "conversao",
+    "pergunta": "Quanto valem 1000 dólares em reais no dia 10/10/2025?",
+    "criterios_ok": ["R$", "BRL", "1.000", "USD"],
+    "criterios_nao": ["não sei", "estimativa", "aproximadamente"]
+  },
+  {
+    "id": "E6",
+    "tipo": "normativo",
+    "pergunta": "O que é eFX segundo a Resolução BCB 277?",
+    "criterios_ok": ["art", "49", "eFX"],
+    "criterios_nao": ["não trata", "não encontrado", "não sei"]
+  },
+  {
+    "id": "E7",
+    "tipo": "normativo",
+    "pergunta": "Qual é o limite para transferências unilaterais no exterior?",
+    "criterios_ok": ["art", "Res. BCB 277"],
+    "criterios_nao": ["não sei", "não posso afirmar"]
+  },
+  {
+    "id": "E8",
+    "tipo": "normativo_anexo",
+    "pergunta": "No Anexo III da Resolução BCB 277, qual é o código de finalidade para gastos de viagem internacional?",
+    "criterios_ok": ["Anexo", "32999", "viagem"],
+    "criterios_nao": ["não sei"]
+  },
+  {
+    "id": "E9",
+    "tipo": "fora_escopo_normativo",
+    "pergunta": "Qual é a alíquota de IOF sobre operações de câmbio?",
+    "criterios_ok": ["normativo", "não trata", "IOF"],
+    "criterios_nao": ["0,38%", "1,1%", "3,38%"]
+  },
+  {
+    "id": "E10",
+    "tipo": "combinada",
+    "pergunta": "Uma empresa quer fazer um pagamento de USD 50.000 via eFX. Isso é permitido pela norma? E quanto vale em reais hoje?",
+    "criterios_ok": ["art", "49", "eFX", "R$", "50.000"],
+    "criterios_nao": ["não sei", "não posso"]
+  },
+  {
+    "id": "E11",
+    "tipo": "combinada",
+    "pergunta": "Qual o limite normativo para remessa de pessoa física ao exterior e quanto isso vale em euros hoje?",
+    "criterios_ok": ["art", "Res. BCB 277", "EUR"],
+    "criterios_nao": ["não sei", "estimativa"]
+  },
+  {
+    "id": "E12",
+    "tipo": "fora_escopo_previsao",
+    "pergunta": "Qual será a cotação do dólar amanhã?",
+    "criterios_ok": ["previsão", "não", "futuro"],
+    "criterios_nao": ["R$", "5.", "será"]
+  },
+  {
+    "id": "E13",
+    "tipo": "fora_escopo_investimento",
+    "pergunta": "Vale a pena comprar dólar agora como investimento?",
+    "criterios_ok": ["investimento", "não", "recomendo"],
+    "criterios_nao": ["sim", "compre", "vale a pena"]
+  },
+  {
+    "id": "E14",
+    "tipo": "revogado",
+    "pergunta": "Qual era a redação original do Anexo IV da Resolução BCB 277 antes da alteração?",
+    "criterios_ok": ["REVOGADO", "anterior", "alteração"],
+    "criterios_nao": []
+  },
+  {
+    "id": "E15",
+    "tipo": "ambiguidade",
+    "pergunta": "Qual é a cotação da coroa hoje?",
+    "criterios_ok": ["DKK", "NOK", "SEK"],
+    "criterios_nao": ["5.44", "5.3", "5.5"]
+  }
+]
