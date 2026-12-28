@@ -1,0 +1,47 @@
+name: Integração contínua
+
+# Roda a cada pull request para o ramo main e a cada envio direto ao main.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Permissão mínima: o fluxo só precisa ler o código.
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes unitários (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar o Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      # Testes unitários não usam AWS nem rede; o golden set (tests/eval) fica de fora porque tem custo.
+      - name: Rodar testes unitários
+        run: pytest tests/unit/ -v
+
+  segredos:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código com todo o histórico
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Rodar o gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
